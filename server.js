@@ -1,51 +1,37 @@
-const http = require('http')
-const fs = require('fs')
-const path = require('path')
-const {Server} = require('socket.io')
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const db = require('./database');
 
-const pathToIndex = path.join(__dirname, 'static', 'index.html')
-const indexHtmlFile = fs.readFileSync(pathToIndex)
+const indexHtmlFile = fs.readFileSync(path.join(__dirname, 'static', 'index.html'));
+const scriptFile = fs.readFileSync(path.join(__dirname, 'static', 'script.js'));
+const styleFile = fs.readFileSync(path.join(__dirname, 'static', 'style.css'));
 
-const pathToStyle = path.join(__dirname, 'static', 'style.css')
-const styleFile = fs.readFileSync(pathToStyle)
-
-const pathToScript = path.join(__dirname, 'static', 'script.js')
-const scriptFile = fs.readFileSync(pathToScript)
-
-const server = http.createServer((req, res)=>{
-    switch (req.url) {
-        case '/':
-            return res.end(indexHtmlFile)
-        case '/style.css':
-            return res.end(styleFile)
-        case '/script.js':
-            return res.end(scriptFile)
-
-        default:
-            break;
+const server = http.createServer((req, res) => {
+    switch(req.url) {
+        case '/': return res.end(indexHtmlFile);
+        case '/script.js': return res.end(scriptFile);
+        case '/style.css': return res.end(styleFile);
     }
+    return res.end('Error 404');
+});
 
-    res.statusCode = 404
-    return(res.end('Error 404'))
-})
 
-server.listen(3000)
+server.listen(3000);
 
-const io = new Server(server)
+const { Server } = require("socket.io");
+const io = new Server(server);
 
-io.on('connection', (socket)=>{
-    console.log(`User with id ${socket.id} has been connected`)
+io.on('connection', async (socket) => {
+  console.log('a user connected. id - ' + socket.id);
 
-    let userNickname = 'user'
+  let userNickname = 'admin';
+  let messages = await db.getMessages();
 
-    socket.on('new_message', (message)=>{
-        // console.log(message)
-        io.emit('message', userNickname + ': ' + message)
-    })
+  socket.emit('all_messages', messages);
 
-    socket.on('set_nickname', (nickname)=>{
-        // console.log(nickname)
-        userNickname = nickname
-    })
-})
-
+  socket.on('new_message', (message) => {
+    db.addMessage(message, 1);
+    io.emit('message', userNickname + ' : ' + message);
+  });
+});
